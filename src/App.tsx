@@ -18,6 +18,20 @@ interface FieldErrors {
   end?: string;
 }
 
+function fieldErrorsFromResult(result: AvailabilityResult | null): FieldErrors {
+  if (!result || result.status === 'available') return {};
+  if (result.reason === 'Start time must be later than the current time.') {
+    return { start: result.reason };
+  }
+  if (result.reason === 'Start time must be earlier than end time.') {
+    return { start: result.reason, end: 'End time must be later than start time.' };
+  }
+  if (result.reason === 'Bookings cannot be longer than 120 minutes.') {
+    return { end: result.reason };
+  }
+  return {};
+}
+
 export default function App() {
   const [rooms] = useState(SAMPLE_ROOMS);
   const [bookings] = useState(SAMPLE_BOOKINGS);
@@ -53,11 +67,14 @@ export default function App() {
 
   const startMin = parseTime(startStr);
   const endMin = parseTime(endStr, true);
-  const candidate =
-    startMin !== null && endMin !== null && endMin > startMin
-      ? { start: startMin, end: endMin }
+  const parsedTimes = startMin !== null && endMin !== null ? { start: startMin, end: endMin } : null;
+  const parsedInterval = parsedTimes && parsedTimes.end > parsedTimes.start ? parsedTimes : null;
+  const availabilityResult =
+    parsedTimes && activeRoomId !== null && current !== null
+      ? checkAvailability({ roomId: activeRoomId, ...parsedTimes }, rooms, bookings, current)
       : null;
-  const durationLabel = candidate ? `${candidate.end - candidate.start} min` : '—';
+  const candidate = availabilityResult?.status === 'available' ? parsedInterval : null;
+  const durationLabel = parsedInterval ? `${parsedInterval.end - parsedInterval.start} min` : '—';
 
   function applyDefaultRange(nowMinutes: number) {
     const range = defaultWindow(nowMinutes);
@@ -73,13 +90,16 @@ export default function App() {
     const errors: FieldErrors = {};
     if (start === null) errors.start = TIME_HINT;
     if (end === null) errors.end = TIME_HINT;
+    if (start !== null && end !== null) {
+      Object.assign(errors, fieldErrorsFromResult(availabilityResult));
+    }
     setFieldErrors(errors);
     if (start === null || end === null) {
       setResult({ status: 'unavailable', reason: 'Fix the highlighted times to check availability.' });
       return;
     }
     // AC5: check only — never mutate bookings.
-    setResult(checkAvailability({ roomId: activeRoomId, start, end }, rooms, bookings, current));
+    setResult(availabilityResult);
   }
 
   function handleRoomSelect(id: string) {

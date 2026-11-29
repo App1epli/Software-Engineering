@@ -108,6 +108,12 @@ function resultText(): string {
   return container.querySelector('aside')?.textContent ?? '';
 }
 
+function candidateTitles(): string[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('[title^="Candidate"]')).map(
+    (element) => element.getAttribute('title') ?? '',
+  );
+}
+
 describe('UI: conflict, stale-result clearing, available room and blocked room', () => {
   test('Athena Hall conflicts at 09:30-10:30, Newton Lab clears then is available, Da Vinci is blocked', () => {
     setValue(fieldByLabel('Start time'), '09:30');
@@ -146,5 +152,50 @@ describe('UI: conflict, stale-result clearing, available room and blocked room',
     assert.deepEqual(roomNames(), []);
     assert.match(container.textContent ?? '', /No rooms match these filters/);
     assert.equal(buttonContaining('Check availability').disabled, true);
+  });
+
+  test('marks the start field when it equals the current time', () => {
+    setValue(fieldByLabel('Start time'), '09:00');
+    setValue(fieldByLabel('End time'), '10:00');
+    click(buttonContaining('Check availability'));
+
+    assert.equal(fieldByLabel('Start time').getAttribute('aria-invalid'), 'true');
+    assert.match(resultText(), /Start time must be later than the current time/);
+  });
+
+  test('marks the start field when it is earlier than the current time', () => {
+    setValue(fieldByLabel('Start time'), '08:59');
+    setValue(fieldByLabel('End time'), '10:00');
+    click(buttonContaining('Check availability'));
+
+    assert.equal(fieldByLabel('Start time').getAttribute('aria-invalid'), 'true');
+    assert.match(resultText(), /Start time must be later than the current time/);
+  });
+
+  test('marks both time fields when the start is later than the end', () => {
+    setValue(fieldByLabel('Start time'), '10:30');
+    setValue(fieldByLabel('End time'), '10:00');
+    click(buttonContaining('Check availability'));
+
+    assert.equal(fieldByLabel('Start time').getAttribute('aria-invalid'), 'true');
+    assert.equal(fieldByLabel('End time').getAttribute('aria-invalid'), 'true');
+    assert.match(resultText(), /Start time must be earlier than end time/);
+  });
+
+  test('marks the end field when the duration is greater than 120 minutes', () => {
+    setValue(fieldByLabel('Current time (fictional)'), '08:00');
+    setValue(fieldByLabel('Start time'), '09:00');
+    setValue(fieldByLabel('End time'), '11:01');
+    click(buttonContaining('Check availability'));
+
+    assert.equal(fieldByLabel('End time').getAttribute('aria-invalid'), 'true');
+    assert.match(resultText(), /Bookings cannot be longer than 120 minutes/);
+  });
+
+  test('does not render a candidate for an invalid interval', () => {
+    setValue(fieldByLabel('Start time'), '08:00');
+    setValue(fieldByLabel('End time'), '10:00');
+
+    assert.deepEqual(candidateTitles(), []);
   });
 });
