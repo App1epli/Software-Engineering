@@ -1,3 +1,4 @@
+
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAMPLE_ROOMS } from '@/lib/data';
@@ -53,6 +54,19 @@ describe('F4: empty results and attendee parsing', () => {
   test('parseAttendeeCount accepts whole numbers with surrounding spaces', () => {
     assert.equal(parseAttendeeCount('1'), 1);
     assert.equal(parseAttendeeCount(' 40 '), 40);
+  });
+
+  test('parseAttendeeCount rejects values that overflow to Infinity', () => {
+    assert.equal(parseAttendeeCount('9'.repeat(400)), null);
+  });
+
+  test('parseAttendeeCount rejects integers outside the safe integer range', () => {
+    assert.equal(parseAttendeeCount('9007199254740992'), null);
+    assert.equal(parseAttendeeCount('9007199254740993'), null);
+  });
+
+  test('parseAttendeeCount accepts Number.MAX_SAFE_INTEGER', () => {
+    assert.equal(parseAttendeeCount('9007199254740991'), Number.MAX_SAFE_INTEGER);
   });
 });
 
