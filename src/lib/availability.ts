@@ -1,3 +1,4 @@
+
 import { END_OF_DAY, fmtTime } from '@/lib/time';
 import type { AvailabilityResult, Booking, CheckRequest, Room } from '@/lib/types';
 
@@ -17,6 +18,19 @@ export function checkAvailability(
   currentMinutes: number,
 ): AvailabilityResult {
   const { start, end, roomId } = req;
+
+  // Validate simulated current time: integer minutes from 00:00 to 23:59.
+  // 24:00 is reserved for an interval's end, not the current time.
+  if (
+    !Number.isInteger(currentMinutes) ||
+    currentMinutes < 0 ||
+    currentMinutes >= END_OF_DAY
+  ) {
+    return {
+      status: 'unavailable',
+      reason: 'Current time must be a valid time within the day.',
+    };
+  }
 
   // AC1: whole-minute interval, start strictly after the simulated current time.
   if (!Number.isInteger(start) || !Number.isInteger(end)) {

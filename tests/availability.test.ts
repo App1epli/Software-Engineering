@@ -1,3 +1,4 @@
+
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkAvailability } from '@/lib/availability';
@@ -102,5 +103,39 @@ describe('AC5: check only, no mutation of inputs', () => {
       status: 'unavailable',
       reason: 'Please select a valid room.',
     });
+  });
+});
+
+describe('F-03: currentMinutes validation', () => {
+  test('rejects NaN as current time', () => {
+    assert.deepEqual(check('R4', m(9, 1), m(10), Number.NaN), {
+      status: 'unavailable',
+      reason: 'Current time must be a valid time within the day.',
+    });
+  });
+
+  test('rejects negative current time', () => {
+    assert.deepEqual(check('R4', m(9, 1), m(10), -1), {
+      status: 'unavailable',
+      reason: 'Current time must be a valid time within the day.',
+    });
+  });
+
+  test('rejects 1440 as current time', () => {
+    assert.deepEqual(check('R4', m(9, 1), m(10), 1440), {
+      status: 'unavailable',
+      reason: 'Current time must be a valid time within the day.',
+    });
+  });
+
+  test('rejects fractional current time', () => {
+    assert.deepEqual(check('R4', m(9, 1), m(10), 500.5), {
+      status: 'unavailable',
+      reason: 'Current time must be a valid time within the day.',
+    });
+  });
+
+  test('accepts a valid current time', () => {
+    assert.equal(check('R4', m(9, 1), m(10), m(9)).status, 'available');
   });
 });
